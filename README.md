@@ -36,6 +36,7 @@ secret cracker**, and **passive + active scanner checks** that confirm forged to
 - **Active check** with a control request: a token with a broken signature is sent first; only if that is **rejected** are forgeries reported — no false positives on endpoints that ignore the token.
 - **Published-key algorithm confusion** (new in 1.2): for RS/PS/ES tokens the scanner fetches the server's JWKS (`/.well-known/jwks.json`, `/jwks.json`, `/.well-known/openid-configuration` → `jwks_uri` …), converts every key to PEM and tries **RS256 → HS256** signing with it — no key needed from you.
 - **One-click attack** from the context menu: *JWT Forge: attack this request* runs every forgery (none, blank signature, kid traversal, weak secret, key confusion) without starting a scan.
+- **Automatic jku / x5u injection test** (new in 1.3): the active check points both headers at fresh Burp Collaborator URLs. A server that downloads keys from a URL in the token is reported (**High** when it makes an HTTP request) — host a JWKS there with JWT Forge's *jku / x5u* tool and every claim is forgeable.
 
 ## How it works
 
@@ -84,6 +85,7 @@ Settings are stored with Burp's extension preferences and survive restarts.
 | JWT without expiration / with a very long lifetime | Low |
 | JWT transmitted in URL | Low |
 | JWT algorithm confusion (RS→HS256) with the published key | High |
+| JWT jku / x5u header URL fetched by the server | High (HTTP) / Medium (DNS only) |
 
 Every issue includes a full description, remediation advice and highlighted request/response evidence.
 
@@ -95,7 +97,7 @@ Every issue includes a full description, remediation advice and highlighted requ
 | Automatic (Proxy-driven) analysis | ✅ | ✅ |
 | Scanner checks & issues in the Dashboard / Target tab | ✅ | — |
 
-Community users get every result in the extension's own table — use *Export CSV* to keep them.
+Every results table has **Export report…** (an HTML or Markdown report with the request/response evidence of each finding) and *Export CSV*. Results are also saved in the Burp project file and restored when Burp or the extension restarts (Community edition only has temporary projects, so export a report to keep them).
 
 ## Building from source
 
