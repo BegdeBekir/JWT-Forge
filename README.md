@@ -38,6 +38,14 @@ secret cracker**, and **passive + active scanner checks** that confirm forged to
 - **One-click attack** from the context menu: *JWT Forge: attack this request* runs every forgery (none, blank signature, kid traversal, weak secret, key confusion) without starting a scan.
 - **Automatic jku / x5u injection test** (new in 1.3): the active check points both headers at fresh Burp Collaborator URLs. A server that downloads keys from a URL in the token is reported (**High** when it makes an HTTP request) — host a JWKS there with JWT Forge's *jku / x5u* tool and every claim is forgeable.
 
+## Compared with similar extensions
+
+JWT Editor, JSON Web Token Attacker (JOSEPH), JWT Scanner and JSON Web Tokens cover editing, signing and some attacks. JWT Forge puts the whole workflow in one place and checks the result for you:
+
+- **Control-request verification**: a token with a broken signature is sent first, and forgeries are only reported when that control is rejected — no "accepted" findings on endpoints that ignore the token.
+- **Out-of-band jku / x5u detection** with Burp Collaborator, **published-key algorithm confusion** (JWKS fetched automatically), ECDSA psychic signatures, `kid` traversal / SQL injection and embedded JWK in one active check.
+- Built-in **secret cracker**, editor tab and one-click forgeries.
+
 ## How it works
 
 The active check takes the baseline response, sends a **control** token with an invalid signature and compares it with the
@@ -99,6 +107,14 @@ Every issue includes a full description, remediation advice and highlighted requ
 
 Every results table has **Export report…** (an HTML or Markdown report with the request/response evidence of each finding) and *Export CSV*. Results are also saved in the Burp project file and restored when Burp or the extension restarts (Community edition only has temporary projects, so export a report to keep them).
 
+## Security and performance
+
+- **Burp networking only**: every request goes through Burp (upstream proxies, session handling rules and scope apply).
+- **No work on Burp's UI or HTTP threads**: network activity runs in background workers that stop when the extension is unloaded.
+- **Large projects**: evidence is kept in Burp temporary files, site-map walks are limited to the target scope.
+- **Hostile targets**: values from HTTP traffic are never rendered as HTML in the extension's UI, issues or reports.
+- **Offline**: no online service is needed; everything ships in the JAR.
+
 ## Building from source
 
 Requires a JDK **17 or newer** (`javac`, `jar` on `PATH`). Nothing else: the build script downloads the Montoya API from Maven Central,
@@ -155,7 +171,7 @@ build.sh / build.ps1                         one-command build without Maven
 | [HeaderHavoc](https://github.com/BegdeBekir/HeaderHavoc) | CORS misconfiguration & Host header injection scanner |
 | [CachePoison-Probe](https://github.com/BegdeBekir/CachePoison-Probe) | Web cache poisoning & web cache deception |
 | [RaceForge](https://github.com/BegdeBekir/RaceForge) | Race condition / TOCTOU tester (single-packet attack) |
-| [GraphQL-Raider](https://github.com/BegdeBekir/GraphQL-Raider) | GraphQL security testing & schema explorer |
+| [GraphQL-Auditor](https://github.com/BegdeBekir/GraphQL-Auditor) | GraphQL security testing & schema explorer |
 | [SecretSweep](https://github.com/BegdeBekir/SecretSweep) | Secrets, API keys & endpoint discovery in responses |
 | [TakeoverWatch](https://github.com/BegdeBekir/TakeoverWatch) | Subdomain takeover detection (CNAME + fingerprints) |
 | [UploadBreaker](https://github.com/BegdeBekir/UploadBreaker) | File upload restriction bypass & RCE confirmation |

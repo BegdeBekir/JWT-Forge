@@ -71,6 +71,17 @@ public class JwtForgeExtension implements BurpExtension {
     private final class Editor implements ExtensionProvidedHttpRequestEditor {
         private final JwtPanel panel;
         private final JComboBox<String> which = new JComboBox<>();
+        {
+            // token data from the request: shown literally, never as Swing HTML
+            which.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                    putClientProperty("html.disable", Boolean.TRUE);
+                    super.getListCellRendererComponent(l, v, i, s, f);
+                    return this;
+                }
+            });
+        }
         private final JPanel root = new JPanel(new BorderLayout());
         private HttpRequestResponse current;
         private List<Jwt> tokens = new ArrayList<>();
@@ -412,7 +423,7 @@ public class JwtForgeExtension implements BurpExtension {
             if (tokens.isEmpty()) return List.of();
             JMenuItem crack = new JMenuItem("JWT Forge: crack HMAC secret with wordlist…");
             crack.addActionListener(e -> {
-                List<String> words = Ui.loadWordlist(null);
+                List<String> words = Ui.loadWordlist(Ui.frame(api));
                 if (words == null) return;
                 Workers.run(api, pool, () -> {
                     StringBuilder sb = new StringBuilder();
@@ -426,7 +437,7 @@ public class JwtForgeExtension implements BurpExtension {
                     String msg = sb.length() == 0 ? "No HS256/384/512 tokens in the selection." : sb.toString();
                     api.logging().logToOutput("JWT Forge crack (" + words.size() + " words, "
                             + (System.currentTimeMillis() - t0) + " ms):\n" + msg);
-                    Ui.later(() -> JOptionPane.showMessageDialog(null, msg, "JWT Forge — " + words.size() + " candidates", JOptionPane.INFORMATION_MESSAGE));
+                    Ui.later(() -> JOptionPane.showMessageDialog(Ui.frame(api), msg, "JWT Forge — " + words.size() + " candidates", JOptionPane.INFORMATION_MESSAGE));
                 });
             });
             JMenuItem decode = new JMenuItem("JWT Forge: show decoded claims");
@@ -440,7 +451,7 @@ public class JwtForgeExtension implements BurpExtension {
                 }
                 JTextArea a = new JTextArea(sb.toString(), 15, 70);
                 a.setFont(Ui.mono(api));
-                JOptionPane.showMessageDialog(null, new JScrollPane(a), "JWT Forge — decoded", JOptionPane.PLAIN_MESSAGE);
+                JOptionPane.showMessageDialog(Ui.frame(api), new JScrollPane(a), "JWT Forge — decoded", JOptionPane.PLAIN_MESSAGE);
             });
             JMenuItem attack = new JMenuItem("JWT Forge: attack this request (all forgeries + published-key confusion)");
             attack.addActionListener(e -> sel.forEach(rr -> Workers.run(api, pool, () -> {
@@ -456,7 +467,7 @@ public class JwtForgeExtension implements BurpExtension {
                 for (AuditIssue i : found) sb.append("• ").append(i.name()).append('\n');
                 String msg = found.isEmpty() ? "No forgery was accepted for " + rr.request().url() : sb.toString();
                 api.logging().logToOutput("JWT Forge attack on " + rr.request().url() + ":\n" + msg);
-                Ui.later(() -> JOptionPane.showMessageDialog(null, msg, "JWT Forge — attack results", JOptionPane.INFORMATION_MESSAGE));
+                Ui.later(() -> JOptionPane.showMessageDialog(Ui.frame(api), msg, "JWT Forge — attack results", JOptionPane.INFORMATION_MESSAGE));
             })));
             return List.of(attack, crack, decode);
         }

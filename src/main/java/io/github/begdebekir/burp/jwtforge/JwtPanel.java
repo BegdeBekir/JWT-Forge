@@ -2,6 +2,7 @@ package io.github.begdebekir.burp.jwtforge;
 
 import burp.api.montoya.MontoyaApi;
 import io.github.begdebekir.burp.common.MiniJson;
+import io.github.begdebekir.burp.common.Text;
 import io.github.begdebekir.burp.common.Ui;
 
 import javax.swing.*;
@@ -48,6 +49,7 @@ public class JwtPanel extends JPanel {
         attacks.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                putClientProperty("html.disable", Boolean.TRUE);
                 super.getListCellRendererComponent(l, v, i, s, f);
                 if (v instanceof Jwt.Attack a) setText(a.name());
                 return this;
@@ -178,7 +180,7 @@ public class JwtPanel extends JPanel {
 
     private void describe(Jwt j) {
         Map<String, Object> p = j.payload();
-        StringBuilder sb = new StringBuilder("<html>alg <b>").append(j.alg()).append("</b>");
+        StringBuilder sb = new StringBuilder("<html>alg <b>").append(Text.html(Text.truncate(String.valueOf(j.alg()), 40))).append("</b>");
         for (String k : new String[]{"exp", "iat", "nbf"}) {
             Object v = p.get(k);
             if (v instanceof Number n) {
@@ -253,7 +255,7 @@ public class JwtPanel extends JPanel {
                         status.setText("Secret not found in " + words.size() + " candidates.");
                     } else {
                         secret.setText(s);
-                        status.setText("<html><font color='red'><b>SECRET FOUND: '" + s + "'</b></font> — use Sign to forge tokens.</html>");
+                        status.setText("<html><font color='red'><b>SECRET FOUND: '" + Text.html(s) + "'</b></font> — use Sign to forge tokens.</html>");
                         api.logging().logToOutput("JWT Forge: secret for token " + target.raw.substring(0, Math.min(30, target.raw.length())) + "… is '" + s + "'");
                     }
                 } catch (Exception ex) {
