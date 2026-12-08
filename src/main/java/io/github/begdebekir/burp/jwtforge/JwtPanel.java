@@ -1,8 +1,8 @@
-package com.begdebekir.burp.jwtforge;
+package io.github.begdebekir.burp.jwtforge;
 
 import burp.api.montoya.MontoyaApi;
-import com.begdebekir.burp.common.MiniJson;
-import com.begdebekir.burp.common.Ui;
+import io.github.begdebekir.burp.common.MiniJson;
+import io.github.begdebekir.burp.common.Ui;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;

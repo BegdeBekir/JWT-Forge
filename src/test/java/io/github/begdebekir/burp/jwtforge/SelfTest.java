@@ -1,6 +1,6 @@
-package com.begdebekir.burp.jwtforge;
+package io.github.begdebekir.burp.jwtforge;
 
-import com.begdebekir.burp.test.T;
+import io.github.begdebekir.burp.test.T;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;

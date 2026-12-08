@@ -1,4 +1,4 @@
-package com.begdebekir.burp.jwtforge;
+package io.github.begdebekir.burp.jwtforge;
 
 import burp.api.montoya.BurpExtension;
 import burp.api.montoya.MontoyaApi;
@@ -20,12 +20,12 @@ import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
 import burp.api.montoya.ui.editor.extension.EditorCreationContext;
 import burp.api.montoya.ui.editor.extension.EditorMode;
 import burp.api.montoya.ui.editor.extension.ExtensionProvidedHttpRequestEditor;
-import com.begdebekir.burp.common.Issues;
-import com.begdebekir.burp.common.Net;
-import com.begdebekir.burp.common.Similarity;
-import com.begdebekir.burp.common.Text;
-import com.begdebekir.burp.common.Ui;
-import com.begdebekir.burp.common.Workers;
+import io.github.begdebekir.burp.common.Issues;
+import io.github.begdebekir.burp.common.Net;
+import io.github.begdebekir.burp.common.Similarity;
+import io.github.begdebekir.burp.common.Text;
+import io.github.begdebekir.burp.common.Ui;
+import io.github.begdebekir.burp.common.Workers;
 
 import javax.swing.*;
 import java.awt.*;

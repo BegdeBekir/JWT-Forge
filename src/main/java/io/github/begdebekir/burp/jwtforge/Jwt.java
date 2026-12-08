@@ -1,6 +1,6 @@
-package com.begdebekir.burp.jwtforge;
+package io.github.begdebekir.burp.jwtforge;
 
-import com.begdebekir.burp.common.MiniJson;
+import io.github.begdebekir.burp.common.MiniJson;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
