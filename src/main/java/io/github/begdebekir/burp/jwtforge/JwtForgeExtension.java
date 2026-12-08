@@ -176,6 +176,7 @@ public class JwtForgeExtension implements BurpExtension {
                     String secret = crackCache.computeIfAbsent(j.signingInput() + j.signatureB64,
                             k -> {
                                 String s = j.crack(Jwt.WEAK_SECRETS);
+                                if (s == null) s = j.crack(j.contextSecrets(Net.hostOf(req)));
                                 return s == null ? "\u0000none" : s;
                             });
                     if (!secret.equals("\u0000none")) {
@@ -431,6 +432,7 @@ public class JwtForgeExtension implements BurpExtension {
                     for (Jwt j : tokens) {
                         if (!j.alg().toUpperCase().startsWith("HS")) continue;
                         String s = j.crack(words);
+                        if (s == null) s = j.crack(j.contextSecrets(sel.isEmpty() ? null : Net.hostOf(sel.get(0).request())));
                         sb.append(Text.truncate(j.raw, 40)).append(" → ")
                                 .append(s == null ? "not found" : "SECRET = '" + s + "'").append('\n');
                     }

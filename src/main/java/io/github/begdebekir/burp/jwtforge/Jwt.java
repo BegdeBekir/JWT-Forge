@@ -391,4 +391,61 @@ public final class Jwt {
             "secret!", "secretsecret", "fake", "dummy", "placeholder", "replace-me", "replaceme", "CHANGE_ME",
             "change_me", "ThisIsMySecretKey", "my-32-character-ultra-secure-and-ultra-long-secret",
             "a-string-secret-at-least-256-bits-long");
+
+    private static final java.util.Set<String> NOT_NAMES = java.util.Set.of("www", "api", "app", "auth", "login", "sso", "id", "accounts",
+            "account", "com", "net", "org", "io", "co", "uk", "de", "dev", "test", "local", "localhost", "http", "https", "example",
+            "cloud", "online", "site", "web", "prod", "stage", "staging", "v1", "v2", "oauth", "oidc", "token", "tokens");
+    private static final List<String> SUFFIXES = List.of("", "secret", "-secret", "_secret", ".secret", "jwt", "-jwt", "_jwt",
+            "-jwt-secret", "_jwt_secret", "jwtsecret", "-jwt-key", "_jwt_key", "key", "-key", "_key", "-secret-key", "_secret_key",
+            "-signing-key", "_signing_key", "-token", "_token", "-auth", "_auth", "-api", "_api", "123", "1234", "12345", "!", "@123",
+            "2020", "2021", "2022", "2023", "2024", "2025", "2026", "-dev", "_dev", "-prod", "_prod", "-staging", "-test", "_test");
+    private static final List<String> PREFIXES = List.of("", "secret-", "secret_", "jwt-", "jwt_", "my-", "my_", "super-secret-");
+
+    /**
+     * Target-aware candidates: words taken from the host name and from the token's own claims (iss, aud, kid, app/client names),
+     * combined with the suffixes and prefixes developers use ("acme-jwt-secret", "AcmeSecret2024", "jwt_acme" …).
+     */
+    public List<String> contextSecrets(String host) {
+        java.util.LinkedHashSet<String> words = new java.util.LinkedHashSet<>();
+        addWords(words, host);
+        Map<String, Object> p = payload();
+        for (String k : List.of("iss", "aud", "azp", "client_id", "app", "application", "tenant", "org", "realm", "scope"))
+            for (Object v : p.get(k) instanceof List<?> l ? l : java.util.Collections.singletonList(p.get(k)))
+                if (v instanceof String sv) addWords(words, sv);
+        Object kid = MiniJson.asObject(MiniJson.tryParse(headerJson)) == null ? null : MiniJson.asObject(MiniJson.tryParse(headerJson)).get("kid");
+        if (kid instanceof String k && k.length() <= 64) { words.add(k); addWords(words, k); }
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (String w : words) {
+            if (w.length() > 40) continue;
+            String cap = Character.toUpperCase(w.charAt(0)) + w.substring(1);
+            for (String base : List.of(w, cap, w.toUpperCase()))
+                for (String pre : PREFIXES)
+                    for (String suf : SUFFIXES) {
+                        String sfx = base.equals(w) ? suf : base.equals(cap) ? camel(suf) : suf.toUpperCase();
+                        out.add(pre + base + sfx);
+                        if (out.size() >= 20_000) return new ArrayList<>(out);
+                    }
+        }
+        return new ArrayList<>(out);
+    }
+
+    private static String camel(String suf) {
+        StringBuilder sb = new StringBuilder();
+        boolean up = true;
+        for (char c : suf.toCharArray()) {
+            if (c == '-' || c == '_' || c == '.') { up = true; continue; }
+            sb.append(up ? Character.toUpperCase(c) : c);
+            up = false;
+        }
+        return sb.toString();
+    }
+
+    private static void addWords(java.util.Set<String> words, String text) {
+        if (text == null) return;
+        String t = text.toLowerCase().replaceAll("^[a-z][a-z0-9+.-]*://", "").replaceAll("[:/?#].*$", "");
+        String[] labels = t.split("[^a-z0-9]+");
+        List<String> kept = new ArrayList<>();
+        for (String l : labels) if (l.length() >= 3 && !NOT_NAMES.contains(l) && !l.matches("[0-9]+")) { words.add(l); kept.add(l); }
+        if (kept.size() >= 2) { words.add(String.join("-", kept)); words.add(String.join("_", kept)); words.add(String.join("", kept)); }
+    }
 }

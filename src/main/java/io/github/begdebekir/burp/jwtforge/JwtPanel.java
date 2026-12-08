@@ -244,7 +244,8 @@ public class JwtPanel extends JPanel {
         new SwingWorker<String, Void>() {
             @Override
             protected String doInBackground() {
-                return target.crack(words);
+                String s = target.crack(words);
+                return s != null ? s : target.crack(target.contextSecrets(null));
             }
 
             @Override

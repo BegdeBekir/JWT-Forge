@@ -37,6 +37,7 @@ secret cracker**, and **passive + active scanner checks** that confirm forged to
 - **Published-key algorithm confusion** (new in 1.2): for RS/PS/ES tokens the scanner fetches the server's JWKS (`/.well-known/jwks.json`, `/jwks.json`, `/.well-known/openid-configuration` → `jwks_uri` …), converts every key to PEM and tries **RS256 → HS256** signing with it — no key needed from you.
 - **One-click attack** from the context menu: *JWT Forge: attack this request* runs every forgery (none, blank signature, kid traversal, weak secret, key confusion) without starting a scan.
 - **Automatic jku / x5u injection test** (new in 1.3): the active check points both headers at fresh Burp Collaborator URLs. A server that downloads keys from a URL in the token is reported (**High** when it makes an HTTP request) — host a JWKS there with JWT Forge's *jku / x5u* tool and every claim is forgeable.
+- **Target-aware secret guessing** (new in 1.4): besides the built-in list, the cracker derives ~5 000 candidates from the token and the target — host name labels, `iss`, `aud`, `azp`, `client_id`, `tenant`, `realm`, `kid` — combined with common prefixes / suffixes (`-secret`, `_jwt`, `2024`, `prod` …) and case variants. Secrets like `acme-jwt-secret` or `AcmeProd2024` are found without a wordlist; used by the passive check, the context menu and the workbench.
 
 ## Compared with similar extensions
 
@@ -44,7 +45,7 @@ JWT Editor, JSON Web Token Attacker (JOSEPH), JWT Scanner and JSON Web Tokens co
 
 - **Control-request verification**: a token with a broken signature is sent first, and forgeries are only reported when that control is rejected — no "accepted" findings on endpoints that ignore the token.
 - **Out-of-band jku / x5u detection** with Burp Collaborator, **published-key algorithm confusion** (JWKS fetched automatically), ECDSA psychic signatures, `kid` traversal / SQL injection and embedded JWK in one active check.
-- Built-in **secret cracker**, editor tab and one-click forgeries.
+- Built-in **secret cracker** with **target-aware candidates** (derived from the host and the token's claims), editor tab and one-click forgeries.
 
 ## How it works
 
@@ -101,11 +102,12 @@ Every issue includes a full description, remediation advice and highlighted requ
 
 | Capability | Professional | Community |
 |---|:---:|:---:|
-| JWT Forge tab, context menu, results table | ✅ | ✅ |
-| Automatic (Proxy-driven) analysis | ✅ | ✅ |
-| Scanner checks & issues in the Dashboard / Target tab | ✅ | — |
+| JWT Forge tab and context-menu actions | ✅ | ✅ |
+| Passive scan check (weak / missing claims, alg=none, weak secrets) | ✅ | — |
+| Active scan check (forgeries verified with a control request, jku / x5u, key confusion) | ✅ | — |
+| Issues in the Dashboard / Target tab | ✅ | — |
 
-Every results table has **Export report…** (an HTML or Markdown report with the request/response evidence of each finding) and *Export CSV*. Results are also saved in the Burp project file and restored when Burp or the extension restarts (Community edition only has temporary projects, so export a report to keep them).
+JWT Forge reports its findings as Burp issues and works on the token in front of you, so it keeps no results table of its own. In Community edition use the workbench and the context-menu attacks; the scanner checks need Professional.
 
 ## Security and performance
 
