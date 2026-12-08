@@ -34,6 +34,8 @@ secret cracker**, and **passive + active scanner checks** that confirm forged to
 - **HMAC secret cracker** — built-in list of common secrets + your own wordlist, multi-threaded.
 - **Passive checks**: `alg=none`, weak secret (auto-cracked with the built-in list), missing `exp`, very long lifetime, sensitive data in claims, JWT in URL.
 - **Active check** with a control request: a token with a broken signature is sent first; only if that is **rejected** are forgeries reported — no false positives on endpoints that ignore the token.
+- **Published-key algorithm confusion** (new in 1.2): for RS/PS/ES tokens the scanner fetches the server's JWKS (`/.well-known/jwks.json`, `/jwks.json`, `/.well-known/openid-configuration` → `jwks_uri` …), converts every key to PEM and tries **RS256 → HS256** signing with it — no key needed from you.
+- **One-click attack** from the context menu: *JWT Forge: attack this request* runs every forgery (none, blank signature, kid traversal, weak secret, key confusion) without starting a scan.
 
 ## How it works
 
@@ -81,6 +83,7 @@ Settings are stored with Burp's extension preferences and survive restarts.
 | Sensitive data in JWT payload | Medium |
 | JWT without expiration / with a very long lifetime | Low |
 | JWT transmitted in URL | Low |
+| JWT algorithm confusion (RS→HS256) with the published key | High |
 
 Every issue includes a full description, remediation advice and highlighted request/response evidence.
 

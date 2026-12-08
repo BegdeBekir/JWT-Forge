@@ -330,6 +330,45 @@ public final class Jwt {
                 "Header '" + headerName + "' points to " + url + ". Host the JWKS shown in the editor there.");
     }
 
+    // ------------------------------------------------ public key discovery
+
+    /** Where servers usually publish their signing keys (JWKS) or the OIDC metadata that points to them. */
+    public static final List<String> JWKS_PATHS = List.of(
+            "/.well-known/jwks.json", "/jwks.json", "/.well-known/openid-configuration", "/.well-known/oauth-authorization-server",
+            "/.well-known/keys", "/oauth/jwks", "/oauth2/jwks", "/api/jwks", "/api/keys", "/keys", "/oauth2/v1/keys", "/auth/jwks",
+            "/protocol/openid-connect/certs", "/.well-known/jwks");
+
+    /** jwks_uri from an OIDC / OAuth metadata document, or null. */
+    public static String jwksUri(String metadataJson) {
+        Map<String, Object> m = MiniJson.asObject(MiniJson.tryParse(metadataJson));
+        return m != null && m.get("jwks_uri") instanceof String s && !s.isBlank() ? s : null;
+    }
+
+    /** RSA public keys of a JWKS document, as PEM ("-----BEGIN PUBLIC KEY-----", X.509 SubjectPublicKeyInfo). */
+    public static List<String> pemsFromJwks(String jwksJson) {
+        List<String> out = new ArrayList<>();
+        Map<String, Object> m = MiniJson.asObject(MiniJson.tryParse(jwksJson));
+        List<Object> keys = m == null ? null : MiniJson.asList(m.get("keys"));
+        if (keys == null && m != null && m.get("kty") != null) keys = List.of(m);
+        if (keys == null) return out;
+        for (Object o : keys) {
+            Map<String, Object> k = MiniJson.asObject(o);
+            if (k == null || !"RSA".equals(k.get("kty")) || !(k.get("n") instanceof String n) || !(k.get("e") instanceof String e)) continue;
+            try {
+                java.security.spec.RSAPublicKeySpec spec = new java.security.spec.RSAPublicKeySpec(new BigInteger(1, b64d(n)), new BigInteger(1, b64d(e)));
+                out.add(pem(java.security.KeyFactory.getInstance("RSA").generatePublic(spec).getEncoded()));
+            } catch (Exception ignored) {
+                // malformed key: skip
+            }
+        }
+        return out;
+    }
+
+    public static String pem(byte[] spki) {
+        String b64 = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(spki);
+        return "-----BEGIN PUBLIC KEY-----\n" + b64 + "\n-----END PUBLIC KEY-----";
+    }
+
     public static final List<String> WEAK_SECRETS = List.of(
             "secret", "password", "123456", "changeme", "jwt", "key", "your-256-bit-secret", "your-384-bit-secret",
             "your-512-bit-secret", "your-secret-key", "secretkey", "supersecret", "s3cr3t", "admin", "test", "default",

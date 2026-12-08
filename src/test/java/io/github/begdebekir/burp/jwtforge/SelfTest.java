@@ -46,6 +46,13 @@ public class SelfTest {
         T.check("invalid signature differs", !j.invalidSignature().equals(JWT_IO));
         T.eq("key confusion makes two variants", 2, j.keyConfusion("-----BEGIN PUBLIC KEY-----\nMIIB\n-----END PUBLIC KEY-----").size());
         T.check("withHeader keeps other fields", Jwt.withHeader(j.headerJson, "kid", "1").contains("\"typ\":\"JWT\""));
+        java.security.interfaces.RSAPublicKey pub = (java.security.interfaces.RSAPublicKey) Jwt.rsaKey().getPublic();
+        String jwksDoc = io.github.begdebekir.burp.common.MiniJson.compact(java.util.Map.of("keys", java.util.List.of(Jwt.jwk(pub, "k1"))));
+        java.util.List<String> pems = Jwt.pemsFromJwks(jwksDoc);
+        T.check("JWKS -> PEM round trip", pems.size() == 1 && pems.get(0).equals(Jwt.pem(pub.getEncoded())));
+        T.check("PEM header", pems.get(0).startsWith("-----BEGIN PUBLIC KEY-----"));
+        T.eq("jwks_uri from OIDC metadata", "https://id.example/keys", Jwt.jwksUri("{\"issuer\":\"x\",\"jwks_uri\":\"https://id.example/keys\"}"));
+        T.check("non-RSA keys ignored", Jwt.pemsFromJwks("{\"keys\":[{\"kty\":\"oct\",\"k\":\"abc\"}]}").isEmpty());
         T.done();
     }
 }

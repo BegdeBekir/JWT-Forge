@@ -259,6 +259,25 @@ public class JwtForgeExtension implements BurpExtension {
                             baseline, Issues.markRequest(control, j.invalidSignature()), Issues.markRequest(rr, a.token())));
                 }
             }
+            // Algorithm confusion with the server's own published key: RS/PS tokens only, keys found automatically.
+            String alg = j.alg().toUpperCase();
+            if (alg.startsWith("RS") || alg.startsWith("PS")) {
+                for (Map.Entry<String, String> key : publishedKeys(req, http).entrySet()) {
+                    for (Jwt.Attack a : j.keyConfusion(key.getValue())) {
+                        HttpRequestResponse rr = Net.send(http, replaceToken(req, j.raw, a.token()));
+                        if (rr == null || !accepted(baseline, rr)) continue;
+                        issues.add(Issues.issue("JWT algorithm confusion (RS→HS256) with the published key",
+                                "The server's RSA public key was downloaded from " + Issues.code(key.getKey()) + " and used as an <b>HMAC secret</b> to sign an "
+                                        + "HS256 token. The server accepted it (same response as the valid token, while a broken signature was rejected): "
+                                        + "it lets the token choose the algorithm, so <b>anyone can forge tokens with the public key</b>.<br><br>"
+                                        + "<b>Variant:</b> " + Text.html(a.name()) + "<br><b>Forged token:</b> " + Issues.code(a.token()),
+                                "Pin the algorithm per key on the server (RS256 keys are never used for HMAC) and ignore the token's alg header.",
+                                BG, base, AuditIssueSeverity.HIGH, AuditIssueConfidence.CERTAIN,
+                                baseline, Issues.markRequest(control, j.invalidSignature()), Issues.markRequest(rr, a.token())));
+                        return AuditResult.auditResult(issues);
+                    }
+                }
+            }
             return AuditResult.auditResult(issues);
         }
 
@@ -270,6 +289,35 @@ public class JwtForgeExtension implements BurpExtension {
         public ConsolidationAction consolidateIssues(AuditIssue a, AuditIssue b) {
             return Issues.consolidate(a, b);
         }
+    }
+
+    private final Map<String, Map<String, String>> keysByOrigin = new ConcurrentHashMap<>();
+
+    /** RSA public keys the server publishes (JWKS, OIDC metadata → jwks_uri), as PEM keyed by source URL. Cached per origin. */
+    Map<String, String> publishedKeys(HttpRequest req, Http http) {
+        String origin = Net.origin(req);
+        return keysByOrigin.computeIfAbsent(origin, o -> {
+            Map<String, String> found = new java.util.LinkedHashMap<>();
+            for (String path : Jwt.JWKS_PATHS) {
+                HttpRequest get = Net.removeHeaderAll(req.withMethod("GET").withPath(path).withBody(""), "Content-Type");
+                HttpRequestResponse rr = Net.send(http, get);
+                if (rr == null || Net.status(rr) != 200) continue;
+                String body = Net.body(rr);
+                String uri = Jwt.jwksUri(body);
+                if (uri != null) {
+                    try {
+                        HttpRequestResponse k = Net.send(http, HttpRequest.httpRequestFromUrl(uri));
+                        if (k != null) for (String pem : Jwt.pemsFromJwks(Net.body(k))) found.putIfAbsent(uri + " #" + found.size(), pem);
+                    } catch (Exception ignored) {
+                        // bad URL
+                    }
+                }
+                for (String pem : Jwt.pemsFromJwks(body)) found.putIfAbsent(o + path + " #" + found.size(), pem);
+                if (found.size() >= 4) break;
+            }
+            if (!found.isEmpty()) api.logging().logToOutput("JWT Forge: " + found.size() + " published RSA key(s) found on " + o + " " + found.keySet());
+            return found;
+        });
     }
 
     // ---------------------------------------------------------- context menu
@@ -317,7 +365,23 @@ public class JwtForgeExtension implements BurpExtension {
                 a.setFont(Ui.mono(api));
                 JOptionPane.showMessageDialog(null, new JScrollPane(a), "JWT Forge — decoded", JOptionPane.PLAIN_MESSAGE);
             });
-            return List.of(crack, decode);
+            JMenuItem attack = new JMenuItem("JWT Forge: attack this request (all forgeries + published-key confusion)");
+            attack.addActionListener(e -> sel.forEach(rr -> Workers.run(api, pool, () -> {
+                List<AuditIssue> found = new Active().doCheck(rr, null, api.http()).auditIssues();
+                for (AuditIssue i : found) {
+                    try {
+                        api.siteMap().add(i);
+                    } catch (Exception ignored) {
+                        // Community edition
+                    }
+                }
+                StringBuilder sb = new StringBuilder();
+                for (AuditIssue i : found) sb.append("• ").append(i.name()).append('\n');
+                String msg = found.isEmpty() ? "No forgery was accepted for " + rr.request().url() : sb.toString();
+                api.logging().logToOutput("JWT Forge attack on " + rr.request().url() + ":\n" + msg);
+                Ui.later(() -> JOptionPane.showMessageDialog(null, msg, "JWT Forge — attack results", JOptionPane.INFORMATION_MESSAGE));
+            })));
+            return List.of(attack, crack, decode);
         }
     }
 }
