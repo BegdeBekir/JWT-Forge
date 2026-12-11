@@ -1,11 +1,11 @@
 <div align="center">
 
-# JWT-Forge
+# SessionLifecycle
 
-**The complete JWT attack workbench for Burp: decode, edit, re-sign, crack and auto-attack JSON Web Tokens.**
+**Prove whether sessions and tokens actually stop working when they should — logout, password change, expiry, fixation and refresh-token rotation.**
 
-[![build](https://github.com/BegdeBekir/JWT-Forge/actions/workflows/build.yml/badge.svg)](https://github.com/BegdeBekir/JWT-Forge/actions/workflows/build.yml)
-[![release](https://img.shields.io/github/v/release/BegdeBekir/JWT-Forge?label=release&color=orange)](https://github.com/BegdeBekir/JWT-Forge/releases/latest)
+[![build](https://github.com/BegdeBekir/SessionLifecycle/actions/workflows/build.yml/badge.svg)](https://github.com/BegdeBekir/SessionLifecycle/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/BegdeBekir/SessionLifecycle?label=release&color=orange)](https://github.com/BegdeBekir/SessionLifecycle/releases/latest)
 ![Burp Suite](https://img.shields.io/badge/Burp%20Suite-Montoya%20API-FF6633)
 ![Java](https://img.shields.io/badge/Java-17%2B-007396)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -16,52 +16,54 @@
 
 ---
 
-JWT Forge finds JSON Web Tokens anywhere in a request (headers, cookies, parameters, bodies) and gives you everything
-needed to break them: a **JWT editor tab** inside every message editor, a **token workbench** with one-click attacks, an **offline HMAC
-secret cracker**, and **passive + active scanner checks** that confirm forged tokens are actually accepted by the server.
+SessionLifecycle answers one question the scanner does not: when the server has a reason to end a session —
+the user logged out, changed their password, or the token expired — does the session **actually stop working**? It
+works for cookie sessions and bearer tokens (JWT or opaque) alike; the token format does not matter, only its
+lifecycle. Every check is decided by a **probe** (a tester-chosen authenticated request), and the tool logs in by
+itself to mint fresh sessions, so your own session is never killed while testing.
 
 ## Features
 
-- **"JWT Forge" message-editor tab** — decoded header/payload as pretty JSON, edit and re-sign in place; Content-Length is fixed automatically.
-- **Automatic attacks** (one click or via the active scanner):
-  - `alg: none` (4 spellings: `none`, `None`, `NONE`, `nOnE`) and stripped signature
-  - **HS256 with an empty key**
-  - **`kid` path traversal** to `/dev/null` (empty-key HMAC) and **`kid` SQL injection**
-  - **Embedded JWK** (attacker key in the header, CVE-2018-0114 style)
-  - **ECDSA "psychic signature"** (CVE-2022-21449, `r = s = 0`)
-- **Algorithm confusion** RS256 → HS256 using a server public key (PEM).
-- **jku / x5u injection**: generates the forged token *and* the JWKS document to host.
-- **HMAC secret cracker** — built-in list of common secrets + your own wordlist, multi-threaded.
-- **Passive checks**: `alg=none`, weak secret (auto-cracked with the built-in list), missing `exp`, very long lifetime, sensitive data in claims, JWT in URL.
-- **Active check** with a control request: a token with a broken signature is sent first; only if that is **rejected** are forgeries reported — no false positives on endpoints that ignore the token.
-- **Published-key algorithm confusion** (new in 1.2): for RS/PS/ES tokens the scanner fetches the server's JWKS (`/.well-known/jwks.json`, `/jwks.json`, `/.well-known/openid-configuration` → `jwks_uri` …), converts every key to PEM and tries **RS256 → HS256** signing with it — no key needed from you.
-- **One-click attack** from the context menu: *JWT Forge: attack this request* runs every forgery (none, blank signature, kid traversal, weak secret, key confusion) without starting a scan.
-- **Automatic jku / x5u injection test** (new in 1.3): the active check points both headers at fresh Burp Collaborator URLs. A server that downloads keys from a URL in the token is reported (**High** when it makes an HTTP request) — host a JWKS there with JWT Forge's *jku / x5u* tool and every claim is forgeable.
-- **Target-aware secret guessing** (new in 1.4): besides the built-in list, the cracker derives ~5 000 candidates from the token and the target — host name labels, `iss`, `aud`, `azp`, `client_id`, `tenant`, `realm`, `kid` — combined with common prefixes / suffixes (`-secret`, `_jwt`, `2024`, `prod` …) and case variants. Secrets like `acme-jwt-secret` or `AcmeProd2024` are found without a wordlist; used by the passive check, the context menu and the workbench.
+- **Logout invalidation**: captures a session, sends your logout request, and re-sends the probe — if the session still authenticates, logout was client-side only (Medium; High for stateless bearer tokens).
+- **Password-change invalidation**: changes the password from one session and checks whether other sessions issued before the change still work (High).
+- **Session fixation**: logs in while presenting a session id chosen *before* login and checks whether that id is valid afterwards; also flags passively when the session id is not regenerated at login (High).
+- **Refresh-token rotation & reuse**: replays the refresh flow (use R, reuse R, then the rotated token) to detect missing single-use rotation and missing reuse detection, per the OAuth 2.0 Security BCP (Medium).
+- **Expired token accepted**: sends the probe with an expired JWT (exp in the past) and reports if it still authenticates (High); passively notes JWTs with a very long declared lifetime.
+- **Concurrent sessions**: reports (informational) whether two fresh logins are valid at the same time.
+- **Calibrated oracle, not status codes**: proves the probe can tell authenticated from unauthenticated first, and reports **UNVERIFIABLE** instead of guessing when it cannot.
+- Results table with full evidence (login, before, action, after), Burp scanner issues for confirmed findings, HTML/Markdown report export, settings saved in the project.
 
 ## Compared with similar extensions
 
-JWT Editor, JSON Web Token Attacker (JOSEPH), JWT Scanner and JSON Web Tokens cover editing, signing and some attacks. JWT Forge puts the whole workflow in one place and checks the result for you:
+The nearest BApp Store extension, **Session Timeout Test**, only measures idle/absolute **timeout** — it does not test logout, password change, fixation, expiry enforcement or refresh rotation, which are what SessionLifecycle proves. **Autorize**, **Auth Analyzer**, **AuthMatrix** and **Multi Session Replay** replay traffic with another session to compare authorization between users; none of them verify that a credential is *destroyed* when it should be. The JWT extensions — **JWT Editor**, **JWT Scanner**, **JSON Web Tokens** and **JOSEPH** — forge, sign, crack and edit tokens; SessionLifecycle deliberately does none of that and instead tests only a token's lifecycle, so it is useful for opaque tokens and cookies too.
 
-- **Control-request verification**: a token with a broken signature is sent first, and forgeries are only reported when that control is rejected — no "accepted" findings on endpoints that ignore the token.
-- **Out-of-band jku / x5u detection** with Burp Collaborator, **published-key algorithm confusion** (JWKS fetched automatically), ECDSA psychic signatures, `kid` traversal / SQL injection and embedded JWK in one active check.
-- Built-in **secret cracker** with **target-aware candidates** (derived from the host and the token's claims), editor tab and one-click forgeries.
+- It **mints its own sessions** from a login request, so testing never kills the tester's session, and it auto-detects the session carrier.
+- It decides every verdict from a **calibrated probe** (authenticated vs stripped), never from a status code, and reports **UNVERIFIABLE** rather than guessing.
+- It covers the full lifecycle in one place: logout, password-change, fixation, expiry and OAuth refresh-token rotation/reuse.
 
 ## How it works
 
-The active check takes the baseline response, sends a **control** token with an invalid signature and compares it with the
-baseline. If the control is rejected (different status / page), every forgery is sent and any forgery whose response matches the
-**authenticated baseline** is reported as *JWT forgery accepted*. If the control itself is accepted, a single *JWT signature not verified*
-issue is raised instead.
+1. Give SessionLifecycle a **login request** (it replays this to mint fresh sessions) and an authenticated **probe request** (e.g. `GET /api/me`).
+2. **Calibrate**: the tool logs in, sends the probe with the fresh session and with it stripped, and confirms the two responses differ — so no verdict ever rests on a status code alone.
+3. Run any check. Each one mints its own session(s), performs the lifecycle action, and re-sends the probe.
+
+| Check | Finding when… |
+|---|---|
+| **Logout invalidation** | the session still authenticates after logout |
+| **Password-change invalidation** | a pre-change session still works after the password is changed |
+| **Session fixation** | a session id set before login is valid after login |
+| **Refresh rotation / reuse** | a refresh token is reusable, or a rotated token is not revoked on reuse |
+| **Expired token accepted** | a JWT whose `exp` is in the past still authenticates |
+| **Concurrent sessions** | (info) two fresh logins are valid at once |
 
 ## Installation
 
 ### Prebuilt JAR (recommended)
 
-1. Download **`JWT-Forge.jar`** from the [latest release](https://github.com/BegdeBekir/JWT-Forge/releases/latest).
+1. Download **`SessionLifecycle.jar`** from the [latest release](https://github.com/BegdeBekir/SessionLifecycle/releases/latest).
 2. In Burp Suite open **Extensions → Installed → Add**.
 3. Set **Extension type** to **Java**, select the downloaded JAR and click **Next**.
-4. The extension loads without errors and a **JWT Forge** tab appears in Burp's main window.
+4. The extension loads without errors and a **SessionLifecycle** tab appears in Burp's main window.
 
 ### Requirements
 
@@ -70,31 +72,28 @@ issue is raised instead.
 
 ## Usage
 
-- **Edit a token**: open any request containing a JWT in Repeater → **JWT Forge** tab → edit claims → choose an attack or sign with a key → Send.
-- **Workbench**: **JWT Forge** suite tab → paste a token → *Attacks*, *Sign / Crack*, *Key confusion*, *jku / x5u* sub-tabs.
-- **Crack**: right-click a request → **JWT Forge: crack HMAC secret with wordlist…**
-- **Decode quickly**: right-click → **JWT Forge: show decoded claims**.
-- **Scan**: run an active scan — the JWT Forge check runs automatically on requests that carry a token.
+1. Browse the target through Burp while logged in. Right-click your login request → **SessionLifecycle: use as login request**, and an authenticated request → **use as probe request** (set the logout / password-change / refresh requests the same way if you want those checks).
+2. Open the **SessionLifecycle** tab, check the **Target**, and click **Calibrate probe**. If it reports *not calibrated*, pick a probe whose response clearly changes when authenticated.
+3. Click the check you want (or **Run all checks**). Each button first explains exactly what it will send.
+4. Red rows are confirmed findings; open the evidence tabs to see the login, the before/after probes and the lifecycle action that prove the verdict.
+5. For the expired-token check, paste an already-expired JWT or use a probe whose `Authorization` carries one.
 
 ## Settings
 
-Wordlists and keys are supplied per action in the workbench; nothing needs configuring up-front.
+- **Target** and **HTTPS** — where the requests are sent.
+- **Login request** — replayed to mint fresh sessions (so your own session is never affected).
+- **Probe request** — the authenticated oracle; calibrate it before running checks.
+- **Logout / Password-change / Refresh requests** — optional, enable the matching checks.
+- **Expired JWT to test** — optional; otherwise the JWT in the probe's `Authorization` header is used.
+- **Report confirmed findings as Burp issues**.
+
+Nothing runs automatically except passive observation; every button confirms what it will send first. Scanner issues need Burp Suite Professional; everything else works in Community.
 
 Settings are stored with Burp's extension preferences and survive restarts.
 
 ## Reported issues
 
-| Issue | Severity |
-|---|---|
-| JWT forgery accepted: *attack* | High |
-| JWT signature not verified | High |
-| JWT signed with a weak secret | High |
-| JWT uses alg=none | High |
-| Sensitive data in JWT payload | Medium |
-| JWT without expiration / with a very long lifetime | Low |
-| JWT transmitted in URL | Low |
-| JWT algorithm confusion (RS→HS256) with the published key | High |
-| JWT jku / x5u header URL fetched by the server | High (HTTP) / Medium (DNS only) |
+Session not invalidated on logout (Medium/High), Sessions not invalidated on password change (High), Session fixation (High), Expired token still accepted (High), Refresh token is not rotated / reuse not detected (Medium), and passive notes for a session id not regenerated and a long-lived JWT.
 
 Every issue includes a full description, remediation advice and highlighted request/response evidence.
 
@@ -102,12 +101,10 @@ Every issue includes a full description, remediation advice and highlighted requ
 
 | Capability | Professional | Community |
 |---|:---:|:---:|
-| JWT Forge tab and context-menu actions | ✅ | ✅ |
-| Passive scan check (weak / missing claims, alg=none, weak secrets) | ✅ | — |
-| Active scan check (forgeries verified with a control request, jku / x5u, key confusion) | ✅ | — |
+| SessionLifecycle tab and context-menu actions | ✅ | ✅ |
 | Issues in the Dashboard / Target tab | ✅ | — |
 
-JWT Forge reports its findings as Burp issues and works on the token in front of you, so it keeps no results table of its own. In Community edition use the workbench and the context-menu attacks; the scanner checks need Professional.
+Every results table has **Export report…** (an HTML or Markdown report with the request/response evidence of each finding) and *Export CSV*. Results are also saved in the Burp project file and restored when Burp or the extension restarts (Community edition only has temporary projects, so export a report to keep them).
 
 ## Security and performance
 
@@ -120,11 +117,11 @@ JWT Forge reports its findings as Burp issues and works on the token in front of
 ## Building from source
 
 Requires a JDK **17 or newer** (`javac`, `jar` on `PATH`). Nothing else: the build script downloads the Montoya API from Maven Central,
-compiles, runs the self-tests and writes `build/JWT-Forge.jar`.
+compiles, runs the self-tests and writes `build/SessionLifecycle.jar`.
 
 ```bash
-git clone https://github.com/BegdeBekir/JWT-Forge.git
-cd JWT-Forge
+git clone https://github.com/BegdeBekir/SessionLifecycle.git
+cd SessionLifecycle
 ./build.sh          # Linux, macOS, Git Bash
 ```
 
@@ -138,20 +135,20 @@ The repository is a standard Maven project (`pom.xml`), so it opens directly in 
 *File → Open →* select the cloned folder. The Montoya API is a `provided` dependency — compiled against, never bundled.
 
 ```bash
-mvn package         # compiles, runs the self-tests, writes target/JWT-Forge.jar
+mvn package         # compiles, runs the self-tests, writes target/SessionLifecycle.jar
 mvn package -DskipTests
 ```
 
-The Java package is `io.github.begdebekir.burp.jwtforge` (reverse-DNS of the author's GitHub Pages domain), so it never clashes with
+The Java package is `io.github.begdebekir.burp.sessionlifecycle` (reverse-DNS of the author's GitHub Pages domain), so it never clashes with
 other extensions loaded in the same Burp instance.
 
 The detection logic lives in plain Java classes that are covered by `src/test/java/.../SelfTest.java`; the same tests run in
-[GitHub Actions](https://github.com/BegdeBekir/JWT-Forge/actions) on every push.
+[GitHub Actions](https://github.com/BegdeBekir/SessionLifecycle/actions) on every push.
 
 ### Project layout
 
 ```
-src/main/java/io/github/begdebekir/burp/jwtforge/    extension + detection logic
+src/main/java/io/github/begdebekir/burp/sessionlifecycle/    extension + detection logic
 src/main/java/io/github/begdebekir/burp/common/   shared helpers (results table, issues, HTTP, similarity, JSON)
 src/test/java/                               dependency-free self-tests
 pom.xml                                      Maven build (IDE import, `mvn package`)
@@ -162,21 +159,21 @@ build.sh / build.ps1                         one-command build without Maven
 
 | Extension | What it does |
 |---|---|
-| [AuthGuard](https://github.com/BegdeBekir/AuthGuard) | Autorize-style IDOR / broken access control detection |
-| **JWT-Forge** (this one) | JWT editor, cracker and automatic JWT attack scanner |
-| [OAuth-Auditor](https://github.com/BegdeBekir/OAuth-Auditor) | OAuth 2.0 / OIDC misconfiguration and redirect_uri bypass tester |
-| [ForbiddenBreaker](https://github.com/BegdeBekir/ForbiddenBreaker) | 401 / 403 access-restriction bypass tester |
-| [ReflectScope](https://github.com/BegdeBekir/ReflectScope) | Context-aware reflected input & XSS surface mapper |
+| [WriteProof](https://github.com/BegdeBekir/WriteProof) | Verify broken access control on writes (POST/PUT/PATCH/DELETE) by reading the resource back |
+| **SessionLifecycle** (this one) | Verify sessions/tokens die on logout, password change, expiry, fixation and refresh reuse |
+| [ScopeMatrix](https://github.com/BegdeBekir/ScopeMatrix) | Test if an API enforces OAuth token scope, audience, client and expiry (token × endpoint) |
+| [ForbiddenMapper](https://github.com/BegdeBekir/ForbiddenMapper) | Map the content behind a 401/403 and find children where access control is not enforced |
+| [InputTrail](https://github.com/BegdeBekir/InputTrail) | Map where an input resurfaces across the app: stored XSS and CSV injection sinks |
 | [TemplateTrap](https://github.com/BegdeBekir/TemplateTrap) | SSTI detection and template-engine fingerprinting |
-| [SSRF-Hunter](https://github.com/BegdeBekir/SSRF-Hunter) | Out-of-band SSRF & open-redirect detection with Collaborator |
-| [ParamPhantom](https://github.com/BegdeBekir/ParamPhantom) | Hidden parameter discovery & mass assignment |
-| [HeaderHavoc](https://github.com/BegdeBekir/HeaderHavoc) | CORS misconfiguration & Host header injection scanner |
-| [CachePoison-Probe](https://github.com/BegdeBekir/CachePoison-Probe) | Web cache poisoning & web cache deception |
-| [RaceForge](https://github.com/BegdeBekir/RaceForge) | Race condition / TOCTOU tester (single-packet attack) |
-| [GraphQL-Auditor](https://github.com/BegdeBekir/GraphQL-Auditor) | GraphQL security testing & schema explorer |
-| [SecretSweep](https://github.com/BegdeBekir/SecretSweep) | Secrets, API keys & endpoint discovery in responses |
+| [SSRF-Pivot](https://github.com/BegdeBekir/SSRF-Pivot) | Map what a confirmed SSRF can reach and test whether its URL filter is consistent |
+| [PropertyScope](https://github.com/BegdeBekir/PropertyScope) | Find over-exposed and mass-assignable JSON object properties (OWASP API3:2023) |
+| [ResetPoison](https://github.com/BegdeBekir/ResetPoison) | Prove password-reset link poisoning with Burp Collaborator, one host input at a time |
+| [CacheKey-Mapper](https://github.com/BegdeBekir/CacheKey-Mapper) | Map what a web cache keys on: params, query, path case, slash, Host port, headers, TTL |
+| [RaceForge](https://github.com/BegdeBekir/RaceForge) | Find race candidates, confirm races by state read-back, test attempt-limit bypass races |
+| [GraphQL-AccessMatrix](https://github.com/BegdeBekir/GraphQL-AccessMatrix) | Role-based access-control matrix for GraphQL operations, fields and Relay objects |
+| [ChunkHunter](https://github.com/BegdeBekir/ChunkHunter) | Find and read the SPA JavaScript chunks your browser never loaded (webpack, Vite, Next.js) |
 | [TakeoverWatch](https://github.com/BegdeBekir/TakeoverWatch) | Subdomain takeover detection (CNAME + fingerprints) |
-| [UploadBreaker](https://github.com/BegdeBekir/UploadBreaker) | File upload restriction bypass & RCE confirmation |
+| [UploadExposure](https://github.com/BegdeBekir/UploadExposure) | Audit stored uploads: access control, predictable names, headers, EXIF, signed URLs |
 
 ## Legal disclaimer
 

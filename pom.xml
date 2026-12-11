@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Maven build for IDEs (IntelliJ IDEA, Eclipse, VS Code) and CI. `mvn package` runs the self-tests and writes target/JWT-Forge.jar -->
+<!-- Maven build for IDEs (IntelliJ IDEA, Eclipse, VS Code) and CI. `mvn package` runs the self-tests and writes target/SessionLifecycle.jar -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.begdebekir</groupId>
-    <artifactId>jwt-forge</artifactId>
-    <version>1.4.0</version>
+    <artifactId>sessionlifecycle</artifactId>
+    <version>2.0.0</version>
     <packaging>jar</packaging>
-    <name>JWT-Forge</name>
-    <description>JWT editor, cracker and automatic JWT attack scanner</description>
-    <url>https://github.com/BegdeBekir/JWT-Forge</url>
+    <name>SessionLifecycle</name>
+    <description>Verify sessions/tokens die on logout, password change, expiry, fixation and refresh reuse</description>
+    <url>https://github.com/BegdeBekir/SessionLifecycle</url>
 
     <licenses>
         <license>
@@ -38,7 +38,7 @@
     </dependencies>
 
     <build>
-        <finalName>JWT-Forge</finalName>
+        <finalName>SessionLifecycle</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -65,7 +65,7 @@
                                 <argument>-Djava.awt.headless=true</argument>
                                 <argument>-classpath</argument>
                                 <classpath/>
-                                <argument>io.github.begdebekir.burp.jwtforge.SelfTest</argument>
+                                <argument>io.github.begdebekir.burp.sessionlifecycle.SelfTest</argument>
                             </arguments>
                         </configuration>
                     </execution>
